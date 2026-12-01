@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4efe5">
+  <meta name="description" content="蜗壳杀 · 科大风云，中国科学技术大学校园主题的局域网卡牌游戏。">
+  <title>蜗壳杀 · 科大风云</title>
+  <link rel="icon" href="/art/seal.svg?v=6" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css?v=6">
+  <link rel="stylesheet" href="/campus-ui.css?v=6">
+  <link rel="stylesheet" href="/playfield.css?v=6">
+  <script src="/app.js?v=6" defer></script>
+</head>
+<body>
+  <svg class="svg-bank" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-seal" viewBox="0 0 32 32"><path d="M9 1.5h14v3h4.5V9h3v14h-3v4.5H23v3H9v-3H4.5V23h-3V9h3V4.5H9zM7 8h18v16H7zM10 12h12m-12 4h12m-12 4h12m-6-8v8"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-enter" viewBox="0 0 24 24"><path d="M12 4h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M4 12h11m-4-4 4 4-4 4"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 9a8 8 0 0 0-14-3L3 9m0-5v5h5m-4 6a8 8 0 0 0 14 3l3-3m0 5v-5h-5"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0m-11 4a6 6 0 0 1 8 0"/><circle cx="12" cy="20" r=".75" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m2-15a3 3 0 0 1 0 6m2 3a4 4 0 0 1 2 3.5V20"/></symbol>
+    <symbol id="i-swords" viewBox="0 0 24 24"><path d="M14.5 17.5 3 6V3h3l11.5 11.5m-5 5 7-7M16 16l4 4m-1.8 1.8 3.6-3.6M14 10l4-4V3h-3l-4 4m-4 7-4 4m1-5 6 6m-7-1 3 3"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-3-3-6-3-10-2v14c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-1-10 2Zm0 0v14M5 8c2-.1 3 .3 4 1m-4 3c2-.1 3 .3 4 1m10-5c-2-.1-3 .3-4 1m4 3c-2-.1-3 .3-4 1"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7Zm10 10-10 5-10-5m20 5-10 5-10-5"/></symbol>
+    <symbol id="i-atom" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="4" ry="10"/><ellipse cx="12" cy="12" rx="4" ry="10" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="4" ry="10" transform="rotate(-60 12 12)"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="3"/><path d="M12 2v4M1 11v4m22-4v4m-13 1h4"/><circle cx="8.5" cy="11.5" r=".8" fill="currentColor" stroke="none"/><circle cx="15.5" cy="11.5" r=".8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V3m0 1c6-5 11 5 16 0v12c-5 5-10-5-16 0"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.9.5c0 2-3 2.5-3 4"/><circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-gate" viewBox="0 0 24 24"><path d="M2 4h20v4H2zM4 8v12h4V8m8 0v12h4V8M1 20h22M9.5 6h5M9 11h6m-4 0v7m2-7v7"/></symbol>
+    <symbol id="i-lake" viewBox="0 0 24 24"><path d="M2 14c2-1 4-1 6 0s4 1 6 0 4-1 8 0M2 18c2-1 4-1 6 0s4 1 6 0 4-1 8 0m-16-7V8m12 3V8M3 8c4 0 7-1 9-5 2 4 5 5 9 5Z"/></symbol>
+    <symbol id="i-blossom" viewBox="0 0 24 24"><path d="M12 5c2.6-4.5 7.5-1.4 5.6 2.2 5-.4 6 5.1 1.7 6.9 2.1 4.8-3.3 7.7-7.3 4.1-4 3.6-9.4.7-7.3-4.1C.4 12.3 1.4 6.8 6.4 7.2 4.5 3.6 9.4.5 12 5Z"/><circle cx="12" cy="11.9" r="1.8"/></symbol>
+    <symbol id="i-orbit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="11" ry="4.3" transform="rotate(-34 12 12)"/><circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none"/><circle cx="18.8" cy="6.4" r="1.6" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 1.5c.8 6 2.8 8.1 8.5 10-5.7 1.6-7.7 3.6-8.5 10-1-6.4-3-8.4-8.7-10 5.7-1.9 7.7-4 8.7-10zM19 2v5m-2.5-2.5h5M4 17v5m-2.5-2.5h5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22c5-2.6 8-6 8-11V5l-8-3-8 3v6c0 5 3 8.4 8 11zM8.7 11.5l2.2 2.2 4.5-4.5"/></symbol>
+    <symbol id="i-log" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8m-8 5h8m-8 5h5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+    <symbol id="i-gouyu" viewBox="0 0 22 30"><path fill-rule="evenodd" d="M15.8 1.9c4.8 2.1 5.3 7.3 3.5 11.3-1.9 4.3-6.4 6.2-9.5 8.9-1.9 1.7-3 3.6-3.1 6.1-4.8-4.2-6-11.8-3.8-17.7C5.1 4.4 10.7-.2 15.8 1.9ZM14 7.2a2.15 2.15 0 1 0 0 4.3 2.15 2.15 0 0 0 0-4.3Z"/><path d="M6 15.5C6.7 10.4 9.5 5.9 13 4.1" fill="none" stroke="#ecffca" stroke-opacity=".48" stroke-linecap="round" stroke-width="1.2"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <button class="brand" data-view="home" aria-label="蜗壳杀 · 科大风云，返回首页">
+        <span class="brand-seal"><svg class="icon" aria-hidden="true"><use href="#i-seal"/></svg></span>
+        <span><strong>蜗壳杀 <b>·</b> 科大风云</strong><small>USTC CAMPUS EDITION</small></span>
+      </button>
+      <nav class="nav" aria-label="主导航">
+        <button data-view="home" class="nav-link" aria-current="page">联机大厅</button>
+        <button data-view="rules" class="nav-link">玩法指南</button>
+        <button data-view="campus" class="nav-link">科大印记</button>
+      </nav>
+      <div class="header-actions">
+        <button id="return-seat" class="button subtle small" data-do="return" hidden>返回房间</button>
+        <button class="network" id="network" data-do="network" title="查看局域网联机方式">
+          <span class="status-dot" aria-hidden="true"></span><span id="network-label">正在连接</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" id="main">
+    <section id="version-notice" class="version-notice paper" aria-labelledby="version-heading" hidden>
+      <span class="empty-icon" aria-hidden="true"><svg class="icon"><use href="#i-wifi"/></svg></span>
+      <div><h2 id="version-heading">网页与游戏服务器版本不一致</h2>
+        <p>请打开新版 <code>start.cmd</code> 自动弹出的地址，不要继续用旧书签。若旧版仍在对局，可以用新端口启动新版，不必关掉旧对局。联机请用房主重新发送的邀请链接。</p></div>
+      <button class="button subtle small" data-do="retry-version"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> 重新检测</button>
+    </section>
+    <section id="home" class="view" aria-label="联机大厅">
+      <div class="hero">
+        <div class="hero-photo" aria-hidden="true"></div>
+        <div class="hero-grid" aria-hidden="true"></div>
+        <div class="hero-border" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="hero-text">
+          <div class="eyebrow hero-eyebrow"><span class="diamond"></span> 校园限定 <span class="eyebrow-divider"></span> CAMPUS EDITION</div>
+          <h1 aria-label="蜗壳杀 · 科大风云"><span class="title-first">蜗壳杀<span class="title-seal" aria-hidden="true">科大</span></span><span class="title-second">科大风云</span></h1>
+          <p>把科大的日常摆上牌桌。<br>4–8 人身份局 · 26 名同窗 · 113 张牌。</p>
+          <div class="hero-actions">
+            <button class="button primary" data-do="create"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> 创建房间</button>
+            <button class="button outline-light" data-do="join"><svg class="icon" aria-hidden="true"><use href="#i-enter"/></svg> 加入房间</button>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <svg viewBox="0 0 440 370" class="orbit">
+            <g fill="none" stroke="currentColor" stroke-width="1">
+              <circle cx="220" cy="185" r="161"/><circle cx="220" cy="185" r="147" stroke-dasharray="2 5"/>
+              <circle cx="220" cy="185" r="125"/><ellipse cx="220" cy="185" rx="80" ry="159" transform="rotate(60 220 185)"/>
+              <ellipse cx="220" cy="185" rx="80" ry="159" transform="rotate(-60 220 185)"/>
+              <path d="M25 185h390M220 13v344m-188-190v36m376-36v36m-205-176h34m-34 317h34"/>
+              <path d="m77 104 5 5-5 5-5-5Zm285 151 5 5-5 5-5-5ZM220 19l5 5-5 5-5-5Z" fill="currentColor"/>
+            </g>
+          </svg>
+          <div class="fan">
+            <div class="fan-card fan-red"><span class="fan-index">01 · 基本牌</span><div class="fan-portrait"></div><b>卷</b><small>SLASH · 28</small></div>
+            <div class="fan-card fan-blue"><span class="fan-index">03 · 基本牌</span><svg class="icon"><use href="#i-spark"/></svg><b>咖啡</b><small>COFFEE · 10</small></div>
+            <div class="fan-card fan-gold"><span class="fan-index">02 · 基本牌</span><svg class="icon"><use href="#i-shield"/></svg><b>摆</b><small>DODGE · 20</small></div>
+          </div>
+        </div>
+        <div class="hero-caption"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg> 中国科大 · 东区老北门</div>
+      </div>
+      <div class="home-grid">
+        <section class="lobby" aria-labelledby="lobby-title">
+          <div class="module-heading">
+            <div><div class="eyebrow section-index">01 <span class="eyebrow-divider"></span> LOCAL PLAY</div><h2 id="lobby-title">联机大厅</h2></div>
+            <button class="button subtle small" data-do="refresh" aria-label="刷新房间列表"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg> 刷新</button>
+          </div>
+          <div class="lobby-panel paper">
+            <div class="lobby-bar"><span>房间列表</span><small id="room-tally"><span class="status-dot"></span> 正在读取房间</small></div>
+            <div id="room-list" aria-live="polite">
+              <div class="empty-rooms">
+                <span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></span>
+                <div><b>正在连接大厅</b><p>同一局域网内，可以使用房间号邀请同窗。</p></div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <aside class="home-aside" aria-labelledby="discover-title">
+          <div class="module-heading"><div><div class="eyebrow section-index">02 <span class="eyebrow-divider"></span> EXPLORE</div><h2 id="discover-title">更多玩法</h2></div></div>
+          <button class="practice-tile paper" data-do="practice">
+            <span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-swords"/></svg></span>
+            <span><strong>人机练习</strong><small>和电脑过招，熟悉出牌节奏</small></span>
+            <svg class="icon tile-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+          </button>
+          <button class="campus-tile" data-view="campus">
+            <span class="campus-tile-img" aria-hidden="true"></span>
+            <span class="campus-tile-text"><small>USTC · 1958</small><strong>科大印记</strong><span>红专并进，理实交融</span></span>
+            <svg class="icon tile-arrow" aria-hidden="true"><use href="#i-external"/></svg>
+          </button>
+        </aside>
+      </div>
+    </section>
+
+    <section id="rules" class="view inner-page" hidden>
+      <div class="subhero">
+        <div class="eyebrow"><span class="diamond"></span> PLAYER HANDBOOK</div>
+        <h1>玩法指南</h1>
+        <p>默认是 4–8 人隐藏身份局（毕业生、同门、DDL、摸鱼王），也可选择 2–8 人自由对战。全员武将公开，身份只对本人可见；满 50 轮未决胜判和局。</p>
+      </div>
+      <nav class="guide-nav" aria-label="指南目录"><a href="#guide-room">01 入席联机</a><a href="#guide-turn">02 回合操作</a><a href="#guide-cases">03 判定示例</a><a href="#guide-cards">04 牌面速查</a><a href="#guide-heroes">05 武将技能</a><a href="#guide-faq">06 常见问题</a></nav>
+      <section class="guide-chapter paper" id="guide-room">
+        <div class="eyebrow section-index">01 · GET SEATED</div><h2>开房、入席与选将</h2>
+        <ol><li><b>房主建房：</b>运行新版 <code>start.cmd</code> 或 <code>python server.py</code>，打开实际启动地址，选择身份局或自由对战及席位数。</li>
+          <li><b>同窗加入：</b>连接同一局域网，用房主发的邀请链接或房间号加入。其他玩家不用安装 Python；不要把 <code>127.0.0.1</code> 发给他人。</li>
+          <li><b>发身份与选将：</b>身份局满员后由房主点击「发身份牌」。毕业生公开，其余身份仅本人可见。再选武将、准备并开局。26 名武将同场不重复，换将后需重新准备。</li></ol>
+        <div class="role-reference">
+          <table aria-label="各人数身份牌数量"><thead><tr><th scope="col">人数</th><th scope="col">毕业生</th><th scope="col">同门</th><th scope="col">DDL</th><th scope="col">摸鱼王</th></tr></thead><tbody id="role-table"></tbody></table>
+          <div><h3>谁获胜？</h3><p>毕业生与同门：全部 DDL 与摸鱼王出局，且毕业生存活。DDL：毕业生过劳。摸鱼王：亲手令毕业生过劳，且此刻自己是唯一生还者。身份在出局或终局时亮出。</p>
+          <p>毕业生能量上限与初始能量各 +1，并首先行动。令 DDL 过劳的来源摸三张牌；毕业生误令同门过劳则弃置全部手牌。无源伤害不奖不罚。</p></div>
+        </div>
+      </section>
+      <section class="guide-chapter paper" id="guide-turn">
+        <div class="eyebrow section-index">02 · TURN FLOW</div><h2>一回合怎么打？</h2>
+        <p>开局每人四张手牌。身份局由毕业生先手；自由对战随机先手，人机练习由你先手。之后沿逆时针跳过已出局者。</p>
+        <div class="guide-steps">
+          <article class="step-card"><span>01</span><h3>先判定，再摸牌</h3><p>判定区的延时锦囊后放先判，随后通常摸两张；被「断网」命中则跳过摸牌阶段。牌堆空时，用弃牌重新洗牌。</p></article>
+          <article class="step-card"><span>02 · 65 秒</span><h3>选牌出牌</h3><p>点选亮边手牌，再选用法；武将技也在出牌区。每回合限一张「卷」，每种锦囊限一次，红牛限一张。</p></article>
+          <article class="step-card"><span>03 · 20 / 15 / 12 秒</span><h3>处理响应</h3><p>出卷出摆 20 秒；求咖啡 15 秒；申诉 12 秒；选牌结算通常 18 秒。响应期间暂停出牌计时。</p></article>
+          <article class="step-card"><span>04 · 25 秒</span><h3>弃牌换人</h3><p>点「结束」后，若超上限，选足够张数再确认。上限通常等于当前能量，可能被「通宵」「全寝同乐」增加。</p></article>
+        </div>
+        <p class="guide-notice">牌桌：中央大数字是牌堆余量；头像旁勾玉和数字是当前能量，能量可以为负。公开装备、判定牌可点击查看。「牌迹」记录使用与响应，不等于弃牌堆。</p>
+      </section>
+      <section class="guide-chapter paper" id="guide-cases">
+        <div class="eyebrow section-index">03 · DECISIONS</div><h2>常见判定与实战示例</h2>
+        <div class="guide-examples">
+          <article><h3>「卷」遇到「摆」</h3><p>你点「卷」后点一名目标。对方出「摆」则抵消；若跳过，通常受 1 点伤害。红牛可令本回合下一张「卷」伤害 +1。</p></article>
+          <article><h3>「组会」的顺序</h3><p>选择 1–3 名其他角色，从其逆时针最近者开始依次打出「卷」，不出者受 1 点伤害；一旦有人受伤立即结束，组会中打出的「卷」不吃红牛。</p></article>
+          <article><h3>决赛冲刺与两张摆</h3><p>竞赛生发动后，本回合下一张「卷」需 2 张「摆」才能抵消；凑不出则照常命中。导师护盾不能代替其中任何一张。</p></article>
+          <article><h3>「申诉」与延时锦囊</h3><p>申诉只能抵消本次锦囊对一名角色的效果，不能对申诉再申诉。延毕、断网的判定生效时也可以被申诉。</p></article>
+          <article><h3>距离与装备</h3><p>实际距离＝座位距离＋对方防御坐骑与技能加成−你的进攻坐骑加成，最低为 1；无武器时「卷」的范围为 1。同槽装备会替换，两个方向的坐骑可共存。</p></article>
+          <article><h3>濒过劳与救援</h3><p>能量 ≤ 0 时，从本人开始逆时针各询问一次：任何角色可用「咖啡」，本人可用「红牛」自救，技能不能救援。一轮无人响应才过劳；若只回复到 0 以下，会再询问一整轮。</p></article>
+          <article><h3>过劳奖惩与「崩了」</h3><p>令 DDL 过劳的来源摸三张；毕业生误令同门过劳弃光手牌。无源伤害不奖不罚；「崩了」会让相邻角色各受 1 点无源伤害，并逐层传导。</p></article>
+          <article><h3>「次元壁」与手牌</h3><p>二刺猿的手牌不能被观看、弃置或获得；但装备区仍会被「清理工位」「毕业设计」「借用物资」处理。</p></article>
+          <article><h3>结算与超时</h3><p>自由对战由最后在场者获胜；身份局按阵营判定，满 50 轮未决胜判和局。超时自动处理当前操作。</p></article>
+        </div>
+      </section>
+      <div class="page-section-head" id="guide-cards"><div><div class="eyebrow section-index">04 · CARD INDEX</div><h2>牌面速查</h2></div><span class="guide-total">共 113 张 · 基本牌 64 · 锦囊 36 · 装备 13</span></div>
+      <div class="page-section-head"><div><div class="eyebrow section-index">BASIC CARDS</div><h2>基本牌</h2></div></div>
+      <div class="card-index" id="card-index"></div>
+      <div class="page-section-head"><div><div class="eyebrow section-index">INSTANT TRICKS</div><h2>普通锦囊</h2></div></div>
+      <div class="card-index" id="trick-index"></div>
+      <div class="page-section-head"><div><div class="eyebrow section-index">DELAYED TRICKS</div><h2>延时锦囊</h2></div></div>
+      <div class="card-index" id="delay-index"></div>
+      <div class="page-section-head"><div><div class="eyebrow section-index">EQUIPMENT</div><h2>武器、护甲与坐骑</h2></div></div>
+      <div class="card-index" id="gear-index"></div>
+      <div class="page-section-head" id="guide-heroes"><div><div class="eyebrow section-index">05 · CAMPUS ROSTER</div><h2>二十六位同窗</h2></div><a href="https://www.ustc.edu.cn/yxjs.htm" target="_blank" rel="noopener noreferrer">科大院系介绍 ↗</a></div>
+      <p class="roster-note">26 名武将均可自由选择，同场不重复。主公技只有毕业生能发动；武将公开，胜负只看身份。</p>
+      <div class="hero-index" id="hero-index"></div>
+      <section class="guide-chapter guide-faq paper" id="guide-faq">
+        <div class="eyebrow section-index">06 · FAQ</div><h2>常见问题</h2>
+        <details><summary>队友掉线或主动离席，会怎样？</summary><p>同一标签页刷新通常会回到原座位，倒计时不停。主动离席后由电脑接手，当局不能恢复原座位；服务器退出会清空房间。</p></details>
+        <details><summary>为什么不能选某张牌、某个武将或目标？</summary><p>不是你的阶段、次数已用完、能量已满、目标有「次元壁」或已出局，都可能让卡牌或目标不可用。同场武将不能重复；若版本不一致，请用房主新版窗口发的地址。</p></details>
+        <details><summary>牌桌里能随时查规则吗？</summary><p>「战报」「规则」「全屏」都在牌桌内展开，倒计时继续。点击头像查武将技、距离与区域；点「牌迹」可看该席位较早的公开出牌。</p></details>
+      </section>
+    </section>
+
+    <section id="campus" class="view inner-page" hidden>
+      <div class="subhero campus-head">
+        <div class="eyebrow"><span class="diamond"></span> UNIVERSITY OF SCIENCE AND TECHNOLOGY OF CHINA</div>
+        <h1>科大印记</h1>
+        <p>红专并进，理实交融</p>
+      </div>
+      <div class="campus-grid">
+        <article class="place paper">
+          <img src="/art/old-gate.webp" alt="中国科大东区老北门，门楣题写着校名" loading="lazy">
+          <div class="place-body"><div class="eyebrow section-index">01 · EAST CAMPUS</div><h2>东区老北门</h2><p>1970 年，中国科大从北京迁至合肥。老北门见证了这段历史，门楣的校名由首任校长郭沫若题写。</p><a href="https://arch.ustc.edu.cn/2022/0328/c30533a550420/page.htm" target="_blank" rel="noopener noreferrer">走读老北门 <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a></div>
+        </article>
+        <article class="place paper">
+          <img src="/art/library.webp" alt="中国科大东区图书馆主馆正面，橙色外墙与门楣题字" loading="lazy">
+          <div class="place-body"><div class="eyebrow section-index">02 · LIBRARY</div><h2>东区图书馆</h2><p>2013 年投入使用的东区馆是中国科大图书馆的主馆。馆藏与自习空间陪伴了一届又一届同窗。</p><a href="https://lib.ustc.edu.cn/%e6%9c%ac%e9%a6%86%e6%a6%82%e5%86%b5/%e4%b8%9c%e5%8c%ba%e5%9b%be%e4%b9%a6%e9%a6%86%e7%ae%80%e4%bb%8b/" target="_blank" rel="noopener noreferrer">认识科大图书馆 <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a></div>
+        </article>
+      </div>
+      <div class="motto-feature paper">
+        <span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#i-atom"/></svg></span>
+        <div><div class="eyebrow section-index">03 · USTC MOTTO</div><h2>理实交融</h2><p>理论与实践紧密结合，是科大校训的一部分。牌桌上的每次出牌，也讲究理实交融。</p><a href="https://djyszw.ustc.edu.cn/info/1070/6833.htm" target="_blank" rel="noopener noreferrer">了解校训 <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a></div>
+        <a class="button subtle" href="https://zsb.ustc.edu.cn/" target="_blank" rel="noopener noreferrer">中国科大本科招生网 <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></a>
+      </div>
+    </section>
+
+    <section id="room" class="view room-view" hidden aria-label="对局房间"></section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand"><span class="diamond"></span><strong>蜗壳杀 · 科大风云</strong><span>中国科学技术大学校园主题 · 非官方课程实践作品</span></div>
+      <button data-do="credits" class="text-button">项目与素材 <svg class="icon" aria-hidden="true"><use href="#i-external"/></svg></button>
+    </div>
+  </footer>
+  <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript><div class="noscript">请在现代浏览器中启用 JavaScript，再打开本游戏。</div></noscript>
+</body>
+</html>
