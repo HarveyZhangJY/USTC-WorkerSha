@@ -694,4 +694,13 @@ class Effects:
             self.wait_card(rescuer, "rescue", "peach", answer, when, source=source, target=victim,
                            title=f"{victim.name} 求咖啡 · 还需回复 {1 - victim.hp} 点", seconds=15)
 
-        round_start(0, 0, now)
+        def start(when):
+            round_start(0, 0, when)
+
+        if victim.hero == "finals":
+            targets = self.adjacent_alive(victim)
+            if targets:
+                self.write(f"{victim.name} 发动「崩了」：相邻角色各受 1 点无来源伤害。", "damage")
+            self.series(targets, lambda q, nxt, at: self.harm(q, None, (), 1, nxt, at), start, now)
+        else:
+            start(now)

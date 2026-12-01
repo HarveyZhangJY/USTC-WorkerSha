@@ -9,7 +9,7 @@
     "grind-king": {"name":"卷王","title":"卷动机器","camp":"东区","tone":"wu","hp":3,"skill":"多线作战","seal":true,"description":"每回合限 1 次：对 1 名角色使用 1 张「卷」（受距离限制，不占出牌阶段那 1 张「卷」的名额）；若其受到此伤害，你摸 1 张牌。"},
     "competitor": {"name":"竞赛生","title":"国金选手","camp":"东区","tone":"wu","hp":3,"skill":"决赛冲刺","seal":true,"description":"每回合限 1 次：本回合你下一张使用的「卷」（含技能或视为使用）需要 2 张「摆」才能抵消；凑不出 2 张则照常命中。导师护盾不能代替任何 1 张「摆」。本回合结束仍未再使用「卷」则失效。"},
     "thesis": {"name":"论文选手","title":"标红警告","camp":"高新","tone":"shu","hp":3,"skill":"查重检测","seal":true,"description":"每回合限 1 次：你弃置 1 张手牌，然后选择 1 名有手牌的其他角色，观看其手牌并弃置其中 1 张。对拥有【次元壁】的角色无效。"},
-    "finals": {"name":"期末选手","title":"60 分万岁","camp":"中区","tone":"qun","hp":2,"skill":"崩了","seal":true,"description":"锁定技：当你过劳时，所有与你座位距离为 1 的其他角色各受到 1 点伤害。此伤害无来源，不可被「申诉」，但可被宿舍棉被 −1。"},
+    "finals": {"name":"期末选手","title":"60 分万岁","camp":"中区","tone":"qun","hp":3,"skill":"崩了","seal":true,"description":"锁定技：当你进入濒过劳时，所有与你座位距离为 1 的其他角色各受到 1 点伤害；获救后再次进入濒过劳可再次发动。此伤害无来源，不可被「申诉」，但可被宿舍棉被 −1。"},
     "part-timer": {"name":"打工人","title":"校园兼职","camp":"高新","tone":"shu","hp":3,"skill":"赚外快","seal":true,"description":"每回合限 1 次：弃置 1 张「卷」，你摸 2 张牌。"},
     "night-owl": {"name":"熬夜选手","title":"食堂开门见","camp":"东区","tone":"wu","hp":4,"skill":"通宵","seal":true,"description":"每回合限 1 次：弃置 1 张「卷」，本回合你的手牌上限 +2。"},
     "slacker": {"name":"摸鱼选手","title":"总慢半拍","camp":"西区","tone":"wei","hp":3,"skill":"摸鱼","seal":true,"description":"锁定技：你的手牌上限 +1。"},

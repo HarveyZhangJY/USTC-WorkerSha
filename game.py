@@ -441,13 +441,7 @@ class Room(Effects):
                     return
             done(when)
 
-        if victim.hero == "finals":
-            targets = self.adjacent_alive(victim)
-            if targets:
-                self.write(f"{victim.name} 发动「崩了」：相邻角色各受 1 点无来源伤害。", "damage")
-            self.series(targets, lambda q, nxt, at: self.harm(q, None, (), 1, nxt, at), finish, now)
-        else:
-            finish(now)
+        finish(now)
 
     def settle_deaths(self, now):
         deaths, self.death_log = self.death_log, []

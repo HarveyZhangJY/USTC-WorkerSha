@@ -301,7 +301,7 @@ class GameTests(unittest.TestCase):
         self.assertEqual(b.hp, b.max_hp)
         self.assertEqual(b.hand, [])
 
-    def test_finals_death_cascades_to_neighbors(self):
+    def test_finals_dying_cascades_to_neighbors(self):
         room, (a, b, c) = self.room(("senior", "finals", "roommate"), seed=17)
         room.deck = [card(900, "slash")] + room.deck
         a.hand = [card(101, "slash")]
@@ -310,6 +310,30 @@ class GameTests(unittest.TestCase):
         self.move(room, a, "play", card=101, kind="slash", target=b.id)
         self.assertFalse(b.alive)
         self.assertEqual((a.hp, c.hp), (a_hp - 1, c_hp - 1))
+
+    def test_finals_bomb_repeats_after_rescue_not_on_death(self):
+        room, (a, b, c) = self.room(("grind-king", "finals", "youth"), seed=23)
+        a.bonus_hp = c.bonus_hp = 1
+        a.hp, c.hp = a.max_hp, c.max_hp
+        a.hand = [card(101, "slash"), card(102, "slash")]
+        c.hand = [card(103, "peach")]
+        b.hp, b.hand = 1, []
+        a_hp, c_hp = a.hp, c.hp
+        self.move(room, a, "play", card=101, kind="slash", target=b.id)
+        self.assertEqual((a.hp, c.hp), (a_hp - 1, c_hp - 1))
+        self.assertTrue(b.alive)
+        self.move(room, c, "respond", card=103)
+        self.assertEqual(b.hp, 1)
+        b.hand = [card(104, "wine")]
+        self.move(room, a, "skill", skill="多线作战", card=102, target=b.id)
+        self.assertEqual((a.hp, c.hp), (a_hp - 2, c_hp - 2))
+        self.move(room, b, "respond", card=104)
+        self.assertEqual(b.hp, 1)
+        a.hand, c.hand = [], []
+        room.harm(b, a, (), 1, lambda t: None, 1)
+        self.assertFalse(b.alive)
+        self.assertEqual((a.hp, c.hp), (a_hp - 3, c_hp - 3))
+        self.assertEqual(sum("发动「崩了」" in r["text"] for r in room.logs), 3)
 
     def test_reforge_and_borrow_gear(self):
         room, (a, _) = self.room(("programmer", "senior"), seed=18)
