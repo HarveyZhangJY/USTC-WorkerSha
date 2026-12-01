@@ -407,7 +407,7 @@ function credits() {
     <p class="modal-intro">《蜗壳杀 · 科大风云》是课程实践作品，采用原创界面与《蜗壳杀 v0.9》规则，不代表中国科学技术大学，也不含任何商业发行版本素材。</p>
     <ul class="credits-list">
       <li>老北门照片：<a href="https://commons.wikimedia.org/wiki/File:Gate_of_USTC.JPG" target="_blank" rel="noopener noreferrer">Ryanli</a>，<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>，已缩放，首页版调色。</li>
-      <li>东区图书馆照片：<a href="https://commons.wikimedia.org/wiki/File:%E4%B8%AD%E5%9B%BD%E7%A7%91%E5%A4%A7%E5%9B%BE%E4%B9%A6%E9%A6%86(800X600).JPG" target="_blank" rel="noopener noreferrer">JLDragon、Gtsing</a>，公共领域。</li>
+      <li>东区图书馆照片：同学实拍提供，已裁剪缩放。</li>
       <li>界面、牌桌、印章头像与卡面为本项目原创，26 名武将均为校园生活原型的虚构角色。字体采用 Noto Sans SC、Noto Serif SC 与马善政楷书。</li>
     </ul>`);
 }
