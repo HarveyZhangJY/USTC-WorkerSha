@@ -1,0 +1,3 @@
+# 强制脚本文件使用固定换行，避免 Windows 下 checkout 成 CRLF 导致 bash 报错
+*.sh  text eol=lf
+*.cmd text eol=crlf

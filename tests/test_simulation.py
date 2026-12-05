@@ -1,7 +1,7 @@
 """Large-scale bot simulation for 蜗壳杀 v0.9 robustness.
 
 Drives full bot matches through normal actions (not timeouts) and asserts, on
-every tick, that the 113-card deck stays whole and unique, that state invariants
+every tick, that the 112-card deck stays whole and unique, that state invariants
 hold, and that every game terminates. The default unittest batch is small and
 fast; run thousands of games with statistics via:
 

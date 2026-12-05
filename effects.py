@@ -72,7 +72,8 @@ class Effects:
             choices.append({"value": "hand", "label": "随机一张手牌"})
         if gear:
             choices.extend({"value": f"gear:{slot}", "label": CARDS[c.kind]["name"], "card": c.view()}
-                           for slot, c in p.gear.items())
+                           for slot, c in p.gear.items()
+                           if not (self.shield_lock == p.id and c.kind == "advisor-shield"))
         if judge:
             choices.extend({"value": f"judge:{kind}", "label": CARDS[kind]["name"], "card": {**c.view(), "as": kind}}
                            for kind, c in p.judging.items())
@@ -196,29 +197,56 @@ class Effects:
     def ask_dodge(self, victim, title, source, after, now):
         """Return after(True) when a real or virtual dodge was produced."""
         cards = [c for c in victim.hand if self.can_use_as(victim, c, "dodge")]
-        if cards:
-            def answer(move, later):
-                self.release(move[1])
-                after(bool(move[0]), later)
 
-            self.wait_card(victim, "slash", "dodge", answer, now, source=source,
-                           title=title, seconds=20)
-            return
-        charge = self.escort_ready(victim)
-        if charge:
-            def choose(ids, later):
-                if ids:
-                    charge["used"] = True
-                    self.write(f"{victim.name} 借「带飞」视为打出「摆」。", "campus")
-                    after(True, later)
-                else:
-                    after(False, later)
+        def hand(when):
+            if cards:
+                def answer(move, later):
+                    self.release(move[1])
+                    after(bool(move[0]), later)
 
-            giver = self.player(charge["giver"])
-            self.ask_choice(victim, "escort", f"带飞 · {giver.name if giver else ''}可令你视为打出 1 张「摆」",
-                            [{"value": "yes", "label": "视为打出「摆」"}], choose, now, target=victim, skip=True)
+                self.wait_card(victim, "slash", "dodge", answer, when, source=source,
+                               title=title, seconds=20)
+                return
+            charge = self.escort_ready(victim)
+            if charge:
+                def choose(ids, later):
+                    if ids:
+                        charge["used"] = True
+                        self.write(f"{victim.name} 借「带飞」视为打出「摆」。", "campus")
+                        after(True, later)
+                    else:
+                        after(False, later)
+
+                giver = self.player(charge["giver"])
+                self.ask_choice(victim, "escort", f"带飞 · {giver.name if giver else ''}可令你视为打出 1 张「摆」",
+                                [{"value": "yes", "label": "视为打出「摆」"}], choose, when, target=victim, skip=True)
+                return
+            after(False, when)
+
+        shielded = (self.gear_kind(victim, "armor") == "advisor-shield"
+                    and not (source and self.gear_kind(source, "weapon") == "paper-mill"))
+        if not shielded:
+            hand(now)
             return
-        after(False, now)
+
+        def choose(ids, later):
+            self.shield_lock = None
+            if not ids:
+                hand(later)
+                return
+            card = self.judge(victim, "导师护盾")
+            if card is None:
+                return
+            if card.suit in ("♥", "♦"):
+                self.write(f"{victim.name} 的「导师护盾」判定红色，视为打出「摆」。", "campus")
+                after(True, later)
+            else:
+                self.write(f"{victim.name} 的「导师护盾」判定黑色，仍须正常响应。")
+                hand(later)
+
+        self.shield_lock = victim.id
+        self.ask_choice(victim, "shield", "导师护盾 · 判定出「摆」（红色成功）",
+                        [{"value": "yes", "label": "判定"}], choose, now, target=victim, skip=True)
 
     def attack(self, source, victim, card, material, done, now, *, bonus=0, double=False,
                no_dodge=False, redo=False, on_hit=None):
@@ -327,26 +355,9 @@ class Effects:
                         self.write(f"{victim.name} 发动「老板的话」：{source.name} 摸一张牌，此「卷」无效。")
                         finish(later)
                     else:
-                        armor(later)
-
-                self.ask_choice(victim, "lord-ward", "老板的话 · 令此「卷」无效，使用者摸一张牌",
-                                [{"value": "yes", "label": "发动"}], choose, when, target=victim, skip=True)
-            else:
-                armor(when)
-
-        def armor(when):
-            shield_kind = self.gear_kind(victim, "armor")
-            if (not redo and not ignores and shield_kind == "advisor-shield"
-                    and not self.used_turn(victim, "导师护盾")):
-                def choose(ids, later):
-                    if ids:
-                        self.mark_skill(victim, "导师护盾")
-                        self.write(f"{victim.name} 的「导师护盾」令此「卷」无效。")
-                        finish(later)
-                    else:
                         defend(later)
 
-                self.ask_choice(victim, "shield", "导师护盾 · 令此「卷」对你无效",
+                self.ask_choice(victim, "lord-ward", "老板的话 · 令此「卷」无效，使用者摸一张牌",
                                 [{"value": "yes", "label": "发动"}], choose, when, target=victim, skip=True)
             else:
                 defend(when)

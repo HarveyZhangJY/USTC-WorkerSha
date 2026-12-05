@@ -16,6 +16,8 @@ KEEP_PRIORITY = {
 NEGATIVE_TRICKS = {"drop", "blackout", "plagiarism", "final", "cleanup", "meeting", "delay", "offline", "virus"}
 POSITIVE_TRICKS = {"insight", "notes", "answer"}
 BOT_NAMES = ("陪练·青衫", "陪练·子衿", "陪练·松风", "陪练·星图", "陪练·澄水", "陪练·遥山", "陪练·晚照", "陪练·拾光")
+# Seconds between bot moves; kept above the client poll interval so each action lands on its own repaint.
+BOT_STEP = 1.6
 
 
 @dataclass
@@ -25,6 +27,7 @@ class Player:
     hero: str
     seen: float
     bot: bool = False
+    seat: int = 0
     token: str = field(default_factory=lambda: secrets.token_urlsafe(24))
     departed: bool = False
     ready: bool = False
@@ -93,6 +96,11 @@ class Room(Effects):
         self.death_log = []
         self.damage_seq = 0
         self.escorts = []
+        self.shield_lock = None
+        self.chat = []
+        self.chat_id = 0
+        self.paused = False
+        self.paused_at = 0.0
 
     # ---------- lobby ----------
 
@@ -102,8 +110,10 @@ class Room(Effects):
         require(not any(p.name == name for p in self.players), "房间里已有同名玩家，请换个昵称。")
         free = [h for h in HEROES if h not in {p.hero for p in self.players}]
         hero = self.rng.choice(free) if bot else free[0]
-        player = Player(secrets.token_hex(5), name, hero, now, bot=bot, ready=bot)
+        seat = next(n for n in range(1, self.size + 1) if n not in {p.seat for p in self.players})
+        player = Player(secrets.token_hex(5), name, hero, now, bot=bot, ready=bot, seat=seat)
         self.players.append(player)
+        self.players.sort(key=lambda p: p.seat)
         if self.host is None and not bot:
             self.host = player.id
         self.rev += 1
@@ -118,6 +128,14 @@ class Room(Effects):
     def write(self, text, tone="normal"):
         self.log_id += 1
         self.logs = (self.logs + [{"id": self.log_id, "text": text, "tone": tone}])[-45:]
+
+    def say(self, player, text, now):
+        require(isinstance(text, str), "请输入文字消息。")
+        text = "".join(ch for ch in text if ch.isprintable()).strip()
+        require(text and len(text) <= 120, "消息需为 1–120 个可见字符。")
+        player.seen = now
+        self.chat_id += 1
+        self.chat = (self.chat + [{"id": self.chat_id, "name": player.name, "text": text}])[-200:]
 
     def can_start(self, now):
         return (self.mode == "free" or self.roles_assigned) and len(self.players) == self.size and all(
@@ -168,6 +186,14 @@ class Room(Effects):
         player.ready = ready
         self.rev += 1
 
+    def choose_seat(self, player, seat):
+        require(self.status == "waiting", "开局后不能更换座位。", 409)
+        require(type(seat) is int and 1 <= seat <= self.size, "请选择有效的座位号。")
+        require(not any(p.seat == seat for p in self.players), "这个座位已经有人了。", 409)
+        player.seat = seat
+        self.players.sort(key=lambda p: p.seat)
+        self.rev += 1
+
     def add_bot(self, actor, now):
         require(actor.id == self.host, "只有房主可以添加人机。", 403)
         require(self.status == "waiting", "开局后不能再调整席位。", 409)
@@ -213,6 +239,8 @@ class Room(Effects):
         self.death_log = []
         self.damage_seq = 0
         self.escorts = []
+        self.shield_lock = None
+        self.paused = False
         for p in self.players:
             p.hp, p.alive, p.hand = p.max_hp, True, []
             p.river, p.played = [], 0
@@ -240,6 +268,8 @@ class Room(Effects):
         self.death_depth = 0
         self.death_log = []
         self.escorts = []
+        self.shield_lock = None
+        self.paused = False
         self.clear_roles()
         for p in self.players:
             p.hand, p.hp, p.alive, p.ready = [], p.max_hp, True, p.bot
@@ -254,13 +284,29 @@ class Room(Effects):
             player.departed, player.bot, player.token = True, True, ""
             self.write(f"{player.name} 离席，由电脑接管。")
             if self.driver() == player.id:
-                self.bot_at = now + 0.45
+                self.bot_at = now + BOT_STEP
         else:
             self.players.remove(player)
             if self.status == "waiting" and self.mode == "identity":
                 self.clear_roles()
         if self.host == player.id:
             self.host = next((p.id for p in self.players if not p.bot), None)
+        self.rev += 1
+
+    def pause(self, player, now):
+        require(self.status == "playing", "只有进行中的牌局可以暂停。", 409)
+        humans = self.humans()
+        require(len(humans) == 1, "仅有一位真人玩家时才能暂停。", 409)
+        require(player.id == humans[0].id, "只有真人玩家可以暂停。", 403)
+        if self.paused:
+            gap = now - self.paused_at
+            self.deadline += gap
+            self.bot_at += gap
+            self.paused = False
+            self.write("牌局继续。", "turn")
+        else:
+            self.paused, self.paused_at = True, now
+            self.write(f"{player.name} 暂停了牌局。", "turn")
         self.rev += 1
 
     # ---------- deck ----------
@@ -301,7 +347,7 @@ class Room(Effects):
     def set_phase(self, phase, now, seconds):
         self.phase = phase
         self.deadline = now + seconds
-        self.bot_at = now + 0.72
+        self.bot_at = now + BOT_STEP
         self.phase_limit = PLAY_SECONDS if phase == "play" else seconds
 
     def begin(self, p, now):
@@ -549,7 +595,7 @@ class Room(Effects):
                 if not player.wine and player.wine_used < 1:
                     result["wine"] = []
             elif c.kind in ORDINARY:
-                if c.kind not in self.used_trick:
+                if c.kind == "insight" or c.kind not in self.used_trick:
                     if c.kind == "insight":
                         result[c.kind] = []
                     elif c.kind == "blackout":
@@ -728,8 +774,9 @@ class Room(Effects):
             return
 
         if kind in ORDINARY:
-            require(kind not in self.used_trick, "每种锦囊每回合限使用一次。", 409)
-            self.used_trick.add(kind)
+            if kind != "insight":
+                require(kind not in self.used_trick, "每种锦囊每回合限使用一次。", 409)
+                self.used_trick.add(kind)
             self.hold(material)
             self.pause_play(now)
 
@@ -751,17 +798,19 @@ class Room(Effects):
             card.moves = 0
             target.judging[kind] = card
             self.write(f"「{CARDS[kind]['name']}」置于 {target.name} 的判定区。")
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
             return
 
         if kind in EQUIPMENT:
             slot = CARDS[kind]["slot"]
             if old := p.gear.get(slot):
+                require(not (self.shield_lock == p.id and old.kind == "advisor-shield"),
+                        "导师护盾判定期间不能操作装备区的护盾。", 409)
                 self.discard.append(old)
                 self.write(f"替换下 {p.name} 的「{CARDS[old.kind]['name']}」。")
             p.gear[slot] = card
             self.write(f"{p.name} 装备了「{CARDS[kind]['name']}」。")
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
             return
 
         if kind == "peach":
@@ -775,7 +824,7 @@ class Room(Effects):
             self.discard.append(card)
         else:
             raise GameError("这张牌不能在出牌阶段这样使用。")
-        self.bot_at = now + 0.72
+        self.bot_at = now + BOT_STEP
 
     def skill(self, p, name, card_id, target_id, now, choices):
         spec = next((s for s in choices.get("skills", []) if s["name"] == name), None)
@@ -802,23 +851,23 @@ class Room(Effects):
             self.draw(p, 1)
             self.draw(target, 1)
             self.write(f"{p.name} 与 {target.name} 各摸一张牌。")
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
         elif name == "全寝同乐":
             self.mark_skill(p, name)
             target.limit_bonus += 1
             self.write(f"{target.name} 的手牌上限 +1，直到其下一次弃牌阶段结束。")
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
         elif name == "带新人":
             self.mark_skill(p, name)
             self.discard.extend(self.cost(p, [card_id]))
             target.hp = min(target.max_hp, target.hp + 1)
             self.write(f"{p.name} 发动「带新人」，{target.name} 回复 1 点能量。")
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
         elif name == "实验室的话":
             self.mark_skill(p, name)
             self.draw(target, 1)
             self.write(f"{p.name} 发动「实验室的话」，{target.name} 摸一张牌。")
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
         elif name == "联名":
             self.mark_skill(p, name)
             self.bond(p, target, now)
@@ -829,7 +878,7 @@ class Room(Effects):
             self.mark_skill(p, name)
             p.double_dodge = True
             self.write(f"{p.name} 发动「决赛冲刺」：下一张「卷」需要 2 张「摆」。")
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
         elif name == "查重检测":
             self.mark_skill(p, name)
             self.inspect(p, target, card_id, now)
@@ -838,25 +887,25 @@ class Room(Effects):
             self.discard.extend(self.cost(p, [card_id]))
             self.draw(p, 2)
             self.write(f"{p.name} 发动「赚外快」，弃一张「卷」摸两张牌。")
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
         elif name == "通宵":
             self.mark_skill(p, name)
             self.discard.extend(self.cost(p, [card_id]))
             p.limit_bonus += 2
             self.write(f"{p.name} 发动「通宵」，本回合手牌上限 +2。")
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
         elif name == "带飞":
             self.mark_skill(p, name)
             self.escorts.append({"giver": p.id, "target": target.id, "used": False})
             self.write(f"{p.name} 对 {target.name} 发动「带飞」：直到 {p.name} 的下个回合开始，其无「摆」时可视为打出一次「摆」。")
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
         elif name == "人脉":
             self.mark_skill(p, name)
             card = self.cost(p, [card_id])[0]
             target.hand.append(card)
             self.write(f"{p.name} 将一张手牌交给 {target.name}。")
             self.draw(p, 1)
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
         elif name == "备考计划":
             self.mark_skill(p, name)
             self.study(p, now)
@@ -874,7 +923,7 @@ class Room(Effects):
             p.hp -= 1
             self.write(f"{p.name} 发动「无偿加班」，失去 1 点能量，摸三张牌。")
             self.draw(p, 3)
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
         elif name == "借用物资":
             self.mark_skill(p, name)
             self.borrow_gear(p, target, now)
@@ -911,7 +960,7 @@ class Room(Effects):
         self.write(f"{p.name} 与 {target.name} 通过「联名」各摸一张牌。")
         if target.hero == "otaku":
             self.write(f"{target.name} 拥有「次元壁」，交换环节跳过。")
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
             return
 
         def target_pick(ids, later):
@@ -940,7 +989,7 @@ class Room(Effects):
                             target=target, skip=True)
 
         if not target.hand:
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
             self.write("「联名」交换环节：对方没有手牌。")
             return
         items = [{"value": str(c.id), "label": f"{c.suit} · {CARDS[c.kind]['name']}", "card": c.view()} for c in target.hand]
@@ -1013,7 +1062,7 @@ class Room(Effects):
     def study(self, p, now):
         self.draw(p, 2)
         if not p.hand:
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
             return
 
         def choose(ids, when):
@@ -1027,7 +1076,7 @@ class Room(Effects):
     def invest(self, p, target, now):
         if not target.hand:
             self.write(f"{p.name} 发动「拉投资」，但 {target.name} 没有手牌。")
-            self.bot_at = now + 0.72
+            self.bot_at = now + BOT_STEP
             return
         items = [{"value": str(c.id), "label": f"{c.suit} · {CARDS[c.kind]['name']}", "card": c.view()}
                  for c in target.hand]
@@ -1145,6 +1194,7 @@ class Room(Effects):
         self.finish(now)
 
     def act(self, p, params, now):
+        require(not self.paused, "牌局已暂停，请先继续。", 409)
         require(self.status == "playing" and self.driver() == p.id, "还没轮到你操作。", 409)
         require(type(params.get("rev")) is int and params["rev"] == self.rev, "牌局已经更新，请重新选择。", 409)
         choices = self.options(p)
@@ -1412,6 +1462,8 @@ class Room(Effects):
         return False
 
     def tick(self, now):
+        if self.paused:
+            return
         p = self.player(self.driver())
         expired = now >= self.deadline
         if p and (expired or (p.bot and now >= self.bot_at)):
@@ -1429,15 +1481,15 @@ class Room(Effects):
             "practice": self.practice, "mode": self.mode, "rolesAssigned": self.roles_assigned,
             "assignable": self.can_assign(now), "rev": self.rev, "status": self.status, "phase": self.phase,
             "active": self.active, "actor": self.driver(), "turn": self.turn, "round": self.round,
-            "maxRounds": MAX_ROUNDS, "effect": effect,
-            "seconds": round(max(0.0, self.deadline - now), 2) if self.status == "playing" else 0,
+            "maxRounds": MAX_ROUNDS, "effect": effect, "paused": self.paused,
+            "seconds": round(max(0.0, self.deadline - (self.paused_at if self.paused else now)), 2) if self.status == "playing" else 0,
             "phaseSeconds": self.phase_limit, "visited": list(self.visited),
             "startable": self.status == "waiting" and self.can_start(now),
             "deck": len(self.deck), "discard": len(self.discard), "last": self.last,
             "pool": [c.view() for c in self.pool],
             "match": self.match, "moveSeq": self.move_seq,
             "hand": [c.view() for c in me.hand], "limit": self.limit(me), "slashLeft": self.slash_left(me),
-            "players": [{"id": p.id, "name": p.name, "hero": p.hero, "bot": p.bot, "online": p.online(now),
+            "players": [{"id": p.id, "name": p.name, "hero": p.hero, "bot": p.bot, "seat": p.seat, "online": p.online(now),
                          "departed": p.departed, "ready": p.ready or p.id == self.host, "hp": p.hp, "maxHp": p.max_hp,
                          "role": p.role if p is me or p.role == "lord" or not p.alive or self.status == "done" else "",
                          "distance": self.distance(me, p) if p.alive and me.alive else None,
@@ -1447,5 +1499,5 @@ class Room(Effects):
                          "played": p.played, "river": list(p.river)} for p in self.players],
             "options": self.options(me), "winner": self.winner, "winnerName": self.winner_name,
             "winners": list(self.winners), "winnerSide": self.winner_side,
-            "result": self.result, "logs": list(self.logs),
+            "result": self.result, "logs": list(self.logs), "chat": self.chat[-60:],
         }

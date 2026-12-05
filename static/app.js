@@ -27,6 +27,7 @@ let compatibility = "checking";
 let selected = new Set(), aim = null, toastTimer, preDialogFocus;
 let choiceSelected = new Set();
 let logOpen = false, paintedMatch = null, justSelected = null, gameFullscreen = false;
+let chatOpen = false, chatSeen = 0;
 
 function toast(text) {
   const box = byId("toast");
@@ -129,7 +130,7 @@ function clearSelection() {
 
 function accept(next) {
   if (!auth || next.code !== auth.code || (state && next.rev < state.rev)) return;
-  const signature = s => s && `${s.rev}|${s.startable}|${s.players.map(p => p.online).join(",")}`;
+  const signature = s => s && `${s.rev}|${s.startable}|${s.players.map(p => p.online).join(",")}|${s.chat?.length ? s.chat[s.chat.length - 1].id : 0}`;
   const repaint = signature(next) !== signature(state);
   if (!state || state.status !== next.status || state.phase !== next.phase ||
       state.turn !== next.turn || state.actor !== next.actor) {
@@ -196,7 +197,7 @@ async function poll() {
   }
 }
 
-async function send(path, fields = {}) {
+async function send(path, fields = {}, keepSelection = false) {
   if (compatibility !== "ready" || !auth || busy) return;
   busy = true;
   const requested = auth;
@@ -209,7 +210,7 @@ async function send(path, fields = {}) {
       clearSeat();
       toast("已离开房间。");
     } else {
-      clearSelection();
+      if (!keepSelection) clearSelection();
       accept(response.state);
     }
   } catch (error) {
@@ -499,12 +500,15 @@ function prep() {
       ${portrait(id)}<span><strong>${spec.name}</strong><small>${spec.camp} · ${spec.skill.split(" · ")[0]}</small><em>${mine ? "当前武将" : taken ? "已被选中" : `${spec.hp} 点能量 · ${spec.title}`}</em></span>
       </button>`;
   }).join("");
-  const members = s.players.map(p =>
-    `<div class="seat">${portrait(p.hero)}<div class="seat-person">
+  const bySeat = new Map(s.players.map(p => [p.seat, p]));
+  const members = Array.from({length: s.size}, (_, i) => {
+    const n = i + 1, p = bySeat.get(n);
+    if (!p) return `<button class="seat empty seat-pick" data-game-action data-do="seat" data-seat="${n}" data-focus="seat-${n}" title="坐到第 ${n} 席">${icon("users")}<span>第 ${n} 席 · 空位，点击入座</span></button>`;
+    return `<div class="seat"><span class="seat-num" aria-hidden="true">${n}</span>${portrait(p.hero)}<div class="seat-person">
       <b>${escape(p.name)}${p.id === s.me ? "（你）" : ""} ${roleBadge(p)}</b><small>${catalog.heroes[p.hero].name}${p.id === s.host ? " · 房主" : p.bot ? " · 电脑" : ""}</small></div>
       <span class="seat-ready${p.online && p.ready ? " good" : ""}">${!p.online ? "已断线" : p.ready ? "已准备" : "未准备"}</span>
-      ${host && p.bot ? `<button class="seat-remove" data-game-action data-do="removebot" data-player="${escape(p.id)}" data-focus="removebot-${escape(p.id)}" aria-label="移除人机 ${escape(p.name)}" title="移除人机">${icon("close")}</button>` : ""}</div>`).join("");
-  const openings = `<div class="seat empty">${icon("users")} 等待同窗入席</div>`.repeat(s.size - s.players.length);
+      ${host && p.bot ? `<button class="seat-remove" data-game-action data-do="removebot" data-player="${escape(p.id)}" data-focus="removebot-${escape(p.id)}" aria-label="移除人机 ${escape(p.name)}" title="移除人机">${icon("close")}</button>` : ""}</div>`;
+  }).join("");
   const summary = needsRoles ? (s.assignable ? "所有席位在线。请先随机分配身份，再选择武将。" : "等席位坐满、玩家在线后才能发身份牌。")
     : s.startable ? "武将就位，可以开局。"
     : s.players.length < s.size ? `还差 ${s.size - s.players.length} 位玩家；可添加人机补位，满员且准备后开局。`
@@ -521,7 +525,8 @@ function prep() {
         <div class="hero-picks catalog-scroll">${heroButtons}</div>
         <div class="pick-detail" aria-live="polite"><strong>${h.name} · ${h.skill.split(" · ")[0]}</strong> ${h.description}<small>${h.camp} · ${h.title} · ${me.maxHp} 点能量上限${me.maxHp > h.hp ? "（含毕业生 +1）" : ""}</small></div>
       </section>
-      <section class="prep-sidebar paper"><h2>入席 ${s.players.length} / ${s.size}</h2><div class="seat-list">${members}${openings}</div>
+      <section class="prep-sidebar paper"><h2>入席 ${s.players.length} / ${s.size}</h2><div class="seat-list">${members}</div>
+        <p class="seat-hint">点击空位即可换座；座位顺序决定行动次序与彼此距离。</p>
         ${host && s.players.length < s.size ? manualButton(`添加人机 ${icon("users")}`, "addbot", 'data-focus="addbot"', "subtle") : ""}
         ${host ? (needsRoles ? manualButton(`发身份牌 ${icon("arrow")}`, "assign", `data-focus="assign"${disabled(!s.assignable)}`, "primary")
           : manualButton(`开始对局 ${icon("arrow")}`, "start", `data-focus="start"${disabled(!s.startable)}`, "primary"))
@@ -562,7 +567,7 @@ function fighter(p, seat) {
         data-focus="info-${escape(p.id)}" aria-label="${seat} ${escape(p.name)}，${spec.name}，查看武将技能">${info}</button>`;
 }
 
-const sSeat = p => String(state.players.indexOf(p) + 1).padStart(2, "0");
+const sSeat = p => String(p.seat).padStart(2, "0");
 
 function face(c, interact = false) {
   const shown = c.as || c.kind;
@@ -686,9 +691,11 @@ function fieldTools(done) {
     <button class="pf-tool${logOpen ? " on" : ""}" data-do="log" data-focus="log" aria-expanded="${logOpen}" aria-controls="arena-log">${icon("log")}<span>战报</span></button>
     <button class="pf-tool" data-do="table-guide" data-focus="table-guide">${icon("help")}<span>规则</span></button>
     ${document.fullscreenEnabled ? `<button class="pf-tool full-tool" data-do="fullscreen" data-focus="fullscreen" aria-pressed="${!!document.fullscreenElement}">${icon("expand")}<span>${document.fullscreenElement ? "还原" : "全屏"}</span></button>` : ""}
+    ${!done && s.players.filter(p => !p.bot).length === 1 ? `<button class="pf-tool${s.paused ? " on" : ""}" data-do="pause" data-focus="pause" aria-pressed="${s.paused}">${icon("clock")}<span>${s.paused ? "继续" : "暂停"}</span></button>` : ""}
     <button class="pf-tool leave-tool" data-do="confirm-leave" data-focus="leave">${icon("enter")}<span>离席</span></button>
   </div>
-  <p class="sync-banner pf-sync"${connection === "offline" ? "" : " hidden"} role="status">连接中断，正在重连。</p>`;
+  <p class="sync-banner pf-sync"${connection === "offline" ? "" : " hidden"} role="status">连接中断，正在重连。</p>
+  ${s.paused ? '<p class="pause-banner" role="status">牌局已暂停 · 点击「继续」恢复</p>' : ""}`;
 }
 
 function arenaLog() {
@@ -842,7 +849,7 @@ function selfField() {
 
 function table() {
   const done = state.status === "done";
-  return `<section class="playfield seats-${state.players.length}${done ? " completed" : ""}" aria-label="对战牌桌">
+  return `<section class="playfield seats-${state.players.length}${done ? " completed" : ""}${state.paused ? " paused" : ""}" aria-label="对战牌桌">
     <div class="pf-cloth" aria-hidden="true"></div><div class="pf-engraving" aria-hidden="true"></div>
     ${fieldTools(done)}${opponents()}${fieldCenter(done)}${selfField()}${fieldChoice()}${arenaLog()}
     <span class="pf-inscription" aria-hidden="true">红专并进 <i></i> 理实交融</span>
@@ -852,11 +859,12 @@ function table() {
 function drawClock() {
   const timer = byId("timer");
   if (!timer) return;
-  const seconds = Math.max(0, Math.ceil((deadlineAt - performance.now()) / 1000));
+  const paused = !!state?.paused;
+  const seconds = paused ? Math.ceil(state.seconds) : Math.max(0, Math.ceil((deadlineAt - performance.now()) / 1000));
   const value = String(seconds).padStart(2, "0");
   if (timer.textContent !== value) timer.textContent = value;
-  byId("clock").classList.toggle("urgent", seconds <= 7);
-  byId("clock-progress").value = Math.max(0, (deadlineAt - performance.now()) / 1000);
+  byId("clock").classList.toggle("urgent", !paused && seconds <= 7);
+  byId("clock-progress").value = paused ? state.seconds : Math.max(0, (deadlineAt - performance.now()) / 1000);
 }
 
 function incomingFlights() {
@@ -906,6 +914,34 @@ function animateFlights(flights) {
   }
 }
 
+function chatBox() {
+  const messages = state.chat || [];
+  const last = messages.length ? messages[messages.length - 1].id : 0;
+  const unread = chatOpen ? 0 : messages.filter(m => m.id > chatSeen).length;
+  if (chatOpen) chatSeen = last;
+  const mine = player(state.me)?.name;
+  const rows = messages.map(m =>
+    `<p class="chat-row${m.name === mine ? " mine" : ""}"><b>${escape(m.name)}</b>${escape(m.text)}</p>`).join("");
+  return `<section class="chat-panel${chatOpen ? " open" : ""}" aria-label="房间聊天">
+    <button class="chat-head" data-do="chat-toggle" data-focus="chat-toggle" aria-expanded="${chatOpen}">
+      ${icon("users")}<span>房间聊天</span>${unread ? `<i class="chat-badge">${unread > 99 ? "99+" : unread}</i>` : ""}<span class="chat-caret">${chatOpen ? "−" : "+"}</span>
+    </button>
+    ${chatOpen ? `<div class="chat-log">${rows || '<p class="chat-empty">还没有消息，说点什么吧。</p>'}</div>
+    <form class="chat-form" data-chat>
+      <input class="chat-input" data-focus="chat-input" maxlength="120" placeholder="文字消息，回车发送" autocomplete="off" aria-label="聊天输入">
+      <button class="chat-send" type="submit">发送</button>
+    </form>` : ""}
+  </section>`;
+}
+
+function sendChat() {
+  const input = roomPane.querySelector(".chat-input");
+  const text = input?.value.trim();
+  if (!text || busy) return;
+  input.value = "";
+  void send("chat", {text}, true);
+}
+
 function paintRoom() {
   const playing = view === "room" && !!state && state.status !== "waiting";
   document.body.classList.toggle("arena-mode", playing);
@@ -918,8 +954,13 @@ function paintRoom() {
   const trayOffset = roomPane.querySelector(".hand-tray")?.scrollLeft ?? 0;
   const logOffset = roomPane.querySelector(".timeline")?.scrollTop ?? 0;
   const rosterOffset = roomPane.querySelector(".catalog-scroll")?.scrollTop ?? 0;
+  const chatDraft = roomPane.querySelector(".chat-input")?.value ?? "";
+  const chatLog = roomPane.querySelector(".chat-log");
+  const chatStick = !chatLog || chatLog.scrollHeight - chatLog.scrollTop - chatLog.clientHeight < 30;
+  const chatOffset = chatLog?.scrollTop ?? 0;
   const flights = playing ? incomingFlights() : [];
   roomPane.innerHTML = state.status === "waiting" ? prep() : table();
+  roomPane.insertAdjacentHTML("beforeend", chatBox());
   paintedMatch = playing ? {key:`${state.code}/${state.match}`, seq:state.moveSeq} : null;
   justSelected = null;
   const tray = roomPane.querySelector(".hand-tray");
@@ -928,6 +969,10 @@ function paintRoom() {
   if (log) log.scrollTop = logOffset;
   const roster = roomPane.querySelector(".catalog-scroll");
   if (roster) roster.scrollTop = rosterOffset;
+  const chatInput = roomPane.querySelector(".chat-input");
+  if (chatInput) chatInput.value = chatDraft;
+  const chatEl = roomPane.querySelector(".chat-log");
+  if (chatEl) chatEl.scrollTop = chatStick ? chatEl.scrollHeight : chatOffset;
   if (focus) roomPane.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({preventScroll:true});
   drawClock();
   if (flights.length) animateFlights(flights);
@@ -985,6 +1030,7 @@ document.addEventListener("click", event => {
     case "fullscreen": void toggleFullscreen(); break;
     case "hero-info": heroInfo(button.dataset.hero, button.dataset.owner); break;
     case "log": logOpen = !logOpen; paintRoom(); if (!logOpen) roomPane.querySelector('[data-focus="log"]')?.focus(); break;
+    case "chat-toggle": chatOpen = !chatOpen; paintRoom(); if (chatOpen) roomPane.querySelector(".chat-input")?.focus(); break;
     case "credits": credits(); break;
     case "copy": void copy(byId(button.dataset.copy)); break;
     case "return": show("room"); break;
@@ -995,8 +1041,10 @@ document.addEventListener("click", event => {
     case "ready": void send("ready", {ready:!player(state.me).ready}); break;
     case "addbot": void send("addbot"); break;
     case "removebot": void send("removebot", {player:button.dataset.player}); break;
+    case "seat": void send("seat", {seat:Number(button.dataset.seat)}); break;
     case "start": void send("start"); break;
     case "reset": void send("reset"); break;
+    case "pause": void send("pause"); break;
     case "select-card": chooseCard(Number(button.dataset.card)); break;
     case "cancel-selection": clearSelection(); paintRoom(); break;
     case "choose-item": {
@@ -1085,6 +1133,11 @@ document.addEventListener("fullscreenchange", () => {
 
 document.addEventListener("submit", async event => {
   const form = event.target;
+  if (form.matches("[data-chat]")) {
+    event.preventDefault();
+    sendChat();
+    return;
+  }
   if (form.id !== "entry-form") return;
   event.preventDefault();
   if (busy || compatibility !== "ready") {

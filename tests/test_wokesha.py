@@ -35,8 +35,8 @@ class GameTests(unittest.TestCase):
 
     def test_deck_heroes_and_identity_tables(self):
         self.assertEqual(len(CARDS), 25)
-        self.assertEqual(sum(c["count"] for c in CARDS.values()), 113)
-        self.assertEqual(len(list(deck_faces())), 113)
+        self.assertEqual(sum(c["count"] for c in CARDS.values()), 112)
+        self.assertEqual(len(list(deck_faces())), 112)
         self.assertEqual(len(HEROES), 26)
         self.assertTrue(all(h.get("seal") and h["camp"] for h in HEROES.values()))
         self.assertEqual((len(ORDINARY), len(DELAYED), len(EQUIPMENT)), (10, 3, 8))
@@ -101,17 +101,35 @@ class GameTests(unittest.TestCase):
         self.assertEqual(c.hp, c_hp)
         self.assertEqual(room.phase, "play")
 
-    def test_blackout_and_shield_cannot_replace_dodge(self):
+    def test_shield_judgement_black_falls_back_and_locks_gear(self):
         room, (a, b, c) = self.room(("senior", "youth", "roommate"), seed=4)
         a.hand = [card(101, "blackout")]
         b.hand, c.hand = [card(102, "dodge")], []
         c.gear["armor"] = card(103, "advisor-shield")
+        room.deck.append(card(900, "slash", "♠"))
         b_hp, c_hp = b.hp, c.hp
         self.move(room, a, "play", card=101, kind="blackout")
-        self.assertEqual(room.driver(), b.id)
         self.move(room, b, "respond", card=102)
+        self.assertEqual(room.driver(), c.id)
+        self.assertEqual(room.shield_lock, c.id)
+        self.assertNotIn("gear:armor", [i["value"] for i in room.items(c, hand=False)])
+        self.move(room, c, "choice", choices=["yes"])
+        self.assertIsNone(room.shield_lock)
         self.assertEqual((b.hp, c.hp), (b_hp, c_hp - 1))
         self.assertEqual(c.gear["armor"].kind, "advisor-shield")
+
+    def test_shield_judgement_red_counts_as_played_dodge(self):
+        room, (a, b) = self.room(("senior", "athlete"), seed=4)
+        a.hand = [card(201, "slash")]
+        b.hand = []
+        b.gear["armor"] = card(203, "advisor-shield")
+        room.deck.append(card(901, "peach", "♥"))
+        b_hp = b.hp
+        self.move(room, a, "play", card=201, kind="slash", target=b.id)
+        self.move(room, b, "choice", choices=["yes"])
+        self.assertEqual(b.hp, b_hp)
+        self.assertEqual(len(b.hand), 1)
+        self.assertTrue(any("视为打出「摆」" in r["text"] for r in room.logs))
 
     def test_dying_multi_round_rescue_and_wine_self_help(self):
         room, (a, b, c) = self.room(("senior", "youth", "roommate"), seed=5)
@@ -198,6 +216,33 @@ class GameTests(unittest.TestCase):
         self.assertEqual([x.id for x in b.hand], [102])
         self.assertEqual([x.id for x in c.hand], [104])
         self.assertEqual(room.phase, "play")
+
+    def test_cleanup_can_be_appealed(self):
+        room, (a, b) = self.room()
+        a.hand = [card(101, "cleanup")]
+        b.hand = [card(102, "nullify")]
+        b.gear["weapon"] = card(103, "grinder")
+        self.move(room, a, "play", card=101, kind="cleanup", target=b.id)
+        self.assertEqual(room.phase, "response")
+        self.assertEqual(room.driver(), b.id)
+        self.move(room, b, "respond", card=102)
+        self.assertEqual(b.gear["weapon"].id, 103)
+        self.assertEqual(room.phase, "play")
+        self.assertTrue(any("抵消" in r["text"] for r in room.logs))
+
+    def test_insight_unlimited_but_other_tricks_still_once(self):
+        room, (a, b) = self.room()
+        a.hand = [card(1001, "insight"), card(1002, "insight"), card(1003, "drop"), card(1004, "drop")]
+        b.hand = []
+        room.deck = [card(903, "wine"), card(902, "peach"), card(901, "dodge"), card(900, "slash")]
+        self.move(room, a, "play", card=1001, kind="insight")
+        self.assertIn(1002, room.options(a)["plays"])
+        self.move(room, a, "play", card=1002, kind="insight")
+        self.assertEqual(len(a.hand), 6)
+        self.assertNotIn("insight", room.used_trick)
+        self.move(room, a, "play", card=1003, kind="drop", target=b.id)
+        with self.assertRaises(GameError):
+            self.move(room, a, "play", card=1004, kind="drop", target=b.id)
 
     def test_rewards_and_lord_punishment(self):
         room, (lord, loyal, rebel, spy) = self.identity()
@@ -554,6 +599,95 @@ class GameTests(unittest.TestCase):
         self.assertTrue(all(p.role == "" for p in room.players))
         room.add_bot(host, 2)
         self.assertFalse(room.roles_assigned)
+
+
+    def test_seat_choice_reorders_players_and_distance(self):
+        room = Room("SEAT", "选座", 5, False, random.Random(5))
+        a, b, c, d = (room.add(name, 0) for name in ("甲", "乙", "丙", "丁"))
+        self.assertEqual([p.seat for p in room.players], [1, 2, 3, 4])
+        for bad in (1, 0, 6, "3", 2.0):
+            with self.assertRaises(GameError):
+                room.choose_seat(a, bad)
+        room.choose_seat(a, 5)
+        self.assertEqual([p.seat for p in room.players], [2, 3, 4, 5])
+        self.assertEqual(room.distance(b, d), 2)
+        self.assertEqual(room.distance(b, a), 1)
+        room.choose_seat(a, 1)
+        self.assertEqual([p.seat for p in room.players], [1, 2, 3, 4])
+        room.add("戊", 0)
+        for p in room.players:
+            p.ready = True
+        room.start(a, 0)
+        with self.assertRaises(GameError):
+            room.choose_seat(a, 5)
+
+    def test_leaving_waiting_room_frees_the_seat(self):
+        room = Room("FREE", "让座", 3, False, random.Random(5))
+        a = room.add("甲", 0)
+        b = room.add("乙", 0)
+        room.leave(b, 1)
+        c = room.add("丙", 1)
+        self.assertEqual(c.seat, 2)
+        self.assertEqual([p.seat for p in room.players], [1, 2])
+
+    def test_pause_freezes_clock_and_bots_until_resume(self):
+        room = Room("PAUS", "暂停", 2, True, random.Random(3))
+        host = room.add("房主", 0)
+        room.add_bot(host, 0)
+        host.ready = True
+        room.start(host, 0)
+        bot = next(p for p in room.players if p.bot)
+        deadline, bot_at, rev = room.deadline, room.bot_at, room.rev
+        with self.assertRaises(GameError):
+            room.pause(bot, 5)
+        room.pause(host, 10)
+        self.assertTrue(room.paused)
+        self.assertEqual(room.view(host, 999)["seconds"], round(max(0.0, deadline - 10), 2))
+        room.tick(10 ** 6)
+        self.assertEqual(room.rev, rev + 1)
+        with self.assertRaises(GameError):
+            room.act(room.player(room.driver()), {"action": "end", "rev": room.rev}, 10 ** 6)
+        room.say(host, "暂停中也能聊天", 11)
+        self.assertEqual(room.chat[-1]["text"], "暂停中也能聊天")
+        room.pause(host, 40)
+        self.assertFalse(room.paused)
+        self.assertEqual((room.deadline, room.bot_at), (deadline + 30, bot_at + 30))
+        room.tick(room.deadline + 1)
+        self.assertGreater(room.rev, rev + 2)
+
+    def test_pause_requires_single_human_and_playing(self):
+        room, (a, b) = self.room()
+        with self.assertRaises(GameError):
+            room.pause(a, 1)
+        waiting = Room("WAIT", "等待", 2, False, random.Random(1))
+        host = waiting.add("甲", 0)
+        with self.assertRaises(GameError):
+            waiting.pause(host, 0)
+
+    def test_chat_validates_filters_and_keeps_rev(self):
+        room, (a, b) = self.room()
+        rev = room.rev
+        room.say(a, "  你好，world!  ", 1)
+        self.assertEqual(room.chat, [{"id": 1, "name": a.name, "text": "你好，world!"}])
+        self.assertEqual(room.rev, rev)
+        self.assertEqual(room.view(b, 1)["chat"], room.chat)
+        for bad in ("", "   ", "\x00\x07", "字" * 121, None, 5):
+            with self.assertRaises(GameError):
+                room.say(a, bad, 1)
+        self.assertEqual(len(room.chat), 1)
+        room.say(a, "a\u200bb", 1)
+        self.assertEqual(room.chat[-1]["text"], "ab")
+        for i in range(250):
+            room.say(b, f"m{i}", 1)
+        self.assertEqual(len(room.chat), 200)
+        self.assertEqual(room.chat[-1]["text"], "m249")
+        self.assertEqual(len(room.view(a, 1)["chat"]), 60)
+
+    def test_chat_available_while_waiting(self):
+        room = Room("CHAT", "闲聊", 2, False, random.Random(1))
+        a = room.add("甲", 0)
+        room.say(a, "开局前也能聊天", 0)
+        self.assertEqual(room.view(a, 0)["chat"][-1]["text"], "开局前也能聊天")
 
 
 if __name__ == "__main__":

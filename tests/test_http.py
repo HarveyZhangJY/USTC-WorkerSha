@@ -117,6 +117,40 @@ class HttpTests(unittest.TestCase):
         started = self.api("start", pr["auth"])["state"]
         self.assertEqual(started["me"], started["active"])
 
+    def test_chat_broadcasts_to_every_seat_and_rejects_bad_text(self):
+        a = self.api("create", {"size": 2, "name": "甲"})
+        b = self.api("join", {"code": a["auth"]["code"], "name": "乙"})
+        sent = self.api("chat", {**a["auth"], "text": "  大家好 hi!  "})["state"]
+        self.assertEqual(sent["chat"], [{"id": 1, "name": "甲", "text": "大家好 hi!"}])
+        self.assertEqual(self.api("state", b["auth"])["state"]["chat"], sent["chat"])
+        self.api("chat", {**b["auth"], "text": "   "}, 400)
+        self.api("chat", {**b["auth"], "text": "x" * 121}, 400)
+        self.api("chat", {"code": a["auth"]["code"], "token": "bad", "text": "hi"}, 401)
+        self.assertEqual(len(self.api("state", a["auth"])["state"]["chat"]), 1)
+
+    def test_pause_endpoint_only_for_single_human_rooms(self):
+        solo = self.api("create", {"size": 2, "practice": True})
+        self.api("pause", solo["auth"], 409)
+        self.api("start", solo["auth"])
+        self.assertTrue(self.api("pause", solo["auth"])["state"]["paused"])
+        self.api("chat", {**solo["auth"], "text": "暂停聊天"})
+        self.assertFalse(self.api("pause", solo["auth"])["state"]["paused"])
+        duo = self.api("create", {"size": 2, "name": "甲"})
+        other = self.api("join", {"code": duo["auth"]["code"], "name": "乙"})
+        self.api("ready", {**other["auth"], "ready": True})
+        self.api("start", duo["auth"])
+        self.api("pause", duo["auth"], 409)
+
+    def test_seat_endpoint_moves_player_to_empty_seat(self):
+        a = self.api("create", {"size": 4, "name": "甲"})
+        b = self.api("join", {"code": a["auth"]["code"], "name": "乙"})
+        moved = self.api("seat", {**b["auth"], "seat": 4})["state"]
+        self.assertEqual([(p["name"], p["seat"]) for p in moved["players"]], [("甲", 1), ("乙", 4)])
+        self.api("seat", {**b["auth"], "seat": 1}, 409)
+        self.api("seat", {**b["auth"], "seat": 9}, 400)
+        self.api("seat", {**b["auth"], "seat": 2})
+        self.assertEqual(self.api("state", a["auth"])["state"]["players"][1]["seat"], 2)
+
     def test_catalog_lists_exactly_the_heroes_the_server_accepts(self):
         boot = self.api("catalog")
         self.assertEqual(boot["protocol"], PROTOCOL)
@@ -127,7 +161,7 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(boot["roles"], ROLES)
         self.assertEqual(boot["identities"], {str(k): list(v) for k, v in IDENTITIES.items()})
         total = sum(spec["count"] for spec in boot["catalog"]["cards"].values())
-        self.assertEqual(total, 113)
+        self.assertEqual(total, 112)
         auth = self.api("create", {"size": 3, "practice": True})["auth"]
         for hero in boot["catalog"]["heroes"]:
             state = self.api("hero", {**auth, "hero": hero})["state"]
@@ -166,7 +200,7 @@ class HttpTests(unittest.TestCase):
         for pid, auth in sessions.items():
             state = self.api("state", auth)["state"]
             self.assertEqual(state["me"], pid)
-            self.assertEqual(state["deck"], 113 - 26)
+            self.assertEqual(state["deck"], 112 - 26)
             self.assertEqual(state["moveSeq"], 2)
             self.assertEqual({p["id"]: [m["as"] for m in p["river"]] for p in state["players"] if p["played"]},
                              {actor: ["slash"], target: ["dodge"]})

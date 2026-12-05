@@ -1,7 +1,7 @@
 """蜗壳杀 v0.9 局域网服务器，Python 3.9+，仅用标准库。
 
 沿用 ustc-sanguosha 的联机框架：按房间加锁、命令与机器人回合的事务回滚、
-兜底 500 响应、按 IP 限制建房频率，并完整实现 113 张牌的 v0.9 规则。
+兜底 500 响应、按 IP 限制建房频率，并完整实现 112 张牌的 v0.9 规则。
 """
 
 import argparse
@@ -67,7 +67,7 @@ def internal_error():
 
 def due(room, now):
     # Same predicate as Room.tick: snapshotting an idle tick would waste ~1ms per room.
-    if room.status != "playing":
+    if room.status != "playing" or room.paused:
         return False
     p = room.player(room.driver())
     return p is not None and (now >= room.deadline or (p.bot and now >= room.bot_at))
@@ -235,6 +235,12 @@ class Lobby:
                         room.reset(p)
                     elif path == "act":
                         room.act(p, params, now)
+                    elif path == "chat":
+                        room.say(p, params.get("text"), now)
+                    elif path == "pause":
+                        room.pause(p, now)
+                    elif path == "seat":
+                        room.choose_seat(p, params.get("seat"))
                     elif path == "leave":
                         room.leave(p, now)
                         dropped = not room.humans()
@@ -353,7 +359,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        actions = ("create", "join", "state", "hero", "assign", "ready", "start", "act", "reset", "leave", "addbot", "removebot")
+        actions = ("create", "join", "state", "hero", "assign", "ready", "start", "act", "reset", "leave", "addbot", "removebot", "chat", "pause", "seat")
         if path not in {f"/api/{a}" for a in actions}:
             self.json_reply({"error": "找不到此操作。"}, 404)
             return
