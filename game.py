@@ -56,12 +56,14 @@ class Player:
 
 
 class Room(Effects):
-    def __init__(self, code, name, size, practice=False, rng=None, mode="free"):
+    def __init__(self, code, name, size, practice=False, rng=None, mode="free", kick=True):
         self.code = code
         self.name = name
         self.size = size
         self.practice = practice
         self.mode = mode
+        self.kick_allowed = kick
+        self.kicked = set()
         self.roles_assigned = False
         self.rng = rng or random.Random()
         self.players = []
@@ -212,6 +214,19 @@ class Room(Effects):
         self.players.remove(target)
         if self.roles_assigned:
             self.clear_roles()
+        self.rev += 1
+
+    def kick(self, actor, pid, now):
+        require(actor.id == self.host, "只有房主可以请出玩家。", 403)
+        require(self.kick_allowed, "本房间创建时未开启房主踢人权限。", 409)
+        require(self.status == "waiting", "开局后不能请出玩家。", 409)
+        target = self.player(pid)
+        require(target is not None and not target.bot and target.id != actor.id, "只能请出其他真人玩家。", 409)
+        self.players.remove(target)
+        self.kicked.add(target.token)
+        if self.roles_assigned:
+            self.clear_roles()
+        self.write(f"{target.name} 被房主请出房间。")
         self.rev += 1
 
     # ---------- match lifecycle ----------
@@ -1478,7 +1493,7 @@ class Room(Effects):
         effect = {k: v for k, v in self.effect.items() if k in ("kind", "source", "target", "actor", "title")} if self.effect else None
         return {
             "code": self.code, "name": self.name, "size": self.size, "me": me.id, "host": self.host,
-            "practice": self.practice, "mode": self.mode, "rolesAssigned": self.roles_assigned,
+            "practice": self.practice, "mode": self.mode, "rolesAssigned": self.roles_assigned, "kick": self.kick_allowed,
             "assignable": self.can_assign(now), "rev": self.rev, "status": self.status, "phase": self.phase,
             "active": self.active, "actor": self.driver(), "turn": self.turn, "round": self.round,
             "maxRounds": MAX_ROUNDS, "effect": effect, "paused": self.paused,

@@ -186,6 +186,9 @@ async function poll() {
     if (auth !== requested || busy) return;
     if (error.code === "version_mismatch") {
       incompatible();
+    } else if (error.code === "kicked") {
+      clearSeat();
+      toast(error.message);
     } else if (error.http === 401 || error.http === 404) {
       clearSeat();
       toast("上一间房已关闭或座位已失效，请重新加入。");
@@ -218,7 +221,7 @@ async function send(path, fields = {}, keepSelection = false) {
       incompatible();
       return;
     }
-    if (error.http === 401 || error.http === 404) clearSeat();
+    if (error.code === "kicked" || error.http === 401 || error.http === 404) clearSeat();
     else if (!error.http) connectivity("offline");
     toast(error.http ? error.message : "连接中断，正在尝试恢复。");
   } finally {
@@ -334,7 +337,9 @@ function entry(mode, code = "") {
       ${joining ? `<label for="invite-code">房间号</label><input id="invite-code" class="code-input" name="code" required maxlength="4"
         autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="例如：K7CT" value="${escape(code)}">` : ""}
       ${defaults}
-      ${mode === "create" ? `<label for="room-name">房间名称</label><input name="title" id="room-name" autocomplete="off" maxlength="24" placeholder="默认：蜗壳论剑">` : ""}
+      ${mode === "create" ? `<label for="room-name">房间名称</label><input name="title" id="room-name" autocomplete="off" maxlength="24" placeholder="默认：蜗壳论剑">
+      <label class="kick-option"><input type="checkbox" name="kick" checked>
+        <span><strong>允许房主踢人</strong><small>备战阶段房主可将其他真人玩家请出房间</small></span></label>` : ""}
       ${joining ? "" : `<fieldset><legend class="input-label">玩法</legend><div class="size-options">
         <label class="size-option"><input type="radio" name="mode" value="identity" checked>
           <span><strong>身份局</strong><small>4–8 人 · 暗身份</small></span></label>
@@ -401,6 +406,14 @@ function confirmLeave() {
     : "离席后，其他同窗可以使用你的座位。若房主离开，房主身份会交给下一位玩家。"}</p>
     <div class="form-actions"><button class="button subtle" data-do="close">继续留在房间</button>
     <button class="button primary" data-do="leave">确认离席</button></div>`);
+}
+
+function confirmKick(pid) {
+  const p = player(pid);
+  if (!p) return;
+  dialog("请出房间？", "KICK PLAYER", `<p class="modal-intro">确定将 <strong>${escape(p.name)}</strong> 请出房间？对方会收到提示并返回大厅；空出的座位可重新加入，开局后不能再请出玩家。</p>
+    <div class="form-actions"><button class="button subtle" data-do="close">取消</button>
+    <button class="button primary" data-do="kick" data-player="${escape(pid)}">确认请出</button></div>`);
 }
 
 function credits() {
@@ -507,7 +520,8 @@ function prep() {
     return `<div class="seat"><span class="seat-num" aria-hidden="true">${n}</span>${portrait(p.hero)}<div class="seat-person">
       <b>${escape(p.name)}${p.id === s.me ? "（你）" : ""} ${roleBadge(p)}</b><small>${catalog.heroes[p.hero].name}${p.id === s.host ? " · 房主" : p.bot ? " · 电脑" : ""}</small></div>
       <span class="seat-ready${p.online && p.ready ? " good" : ""}">${!p.online ? "已断线" : p.ready ? "已准备" : "未准备"}</span>
-      ${host && p.bot ? `<button class="seat-remove" data-game-action data-do="removebot" data-player="${escape(p.id)}" data-focus="removebot-${escape(p.id)}" aria-label="移除人机 ${escape(p.name)}" title="移除人机">${icon("close")}</button>` : ""}</div>`;
+      ${host && p.bot ? `<button class="seat-remove" data-game-action data-do="removebot" data-player="${escape(p.id)}" data-focus="removebot-${escape(p.id)}" aria-label="移除人机 ${escape(p.name)}" title="移除人机">${icon("close")}</button>` : ""}
+      ${host && s.kick && !p.bot && p.id !== s.me ? `<button class="seat-remove" data-game-action data-do="confirm-kick" data-player="${escape(p.id)}" data-focus="kick-${escape(p.id)}" aria-label="请出 ${escape(p.name)}" title="请出房间">${icon("close")}</button>` : ""}</div>`;
   }).join("");
   const summary = needsRoles ? (s.assignable ? "所有席位在线。请先随机分配身份，再选择武将。" : "等席位坐满、玩家在线后才能发身份牌。")
     : s.startable ? "武将就位，可以开局。"
@@ -535,7 +549,7 @@ function prep() {
         <p>${host || needsRoles ? summary : me.ready ? "已准备，等待房主开始。" : "选好武将后，点击准备就绪。"}</p>
       </section>
     </div>
-    <p class="room-hint">${icon("help")} ${s.mode === "identity" ? "标准身份分配 · 毕业生先手 · 暗身份不公开" : "自由对战 · 最后在场者获胜"} · 最多 ${s.maxRounds} 轮${s.practice ? " · 电脑自动操作" : ""} </p>`;
+    <p class="room-hint">${icon("help")} ${s.mode === "identity" ? "标准身份分配 · 毕业生先手 · 暗身份不公开" : "自由对战 · 最后在场者获胜"} · 最多 ${s.maxRounds} 轮${s.practice ? " · 电脑自动操作" : ""}${s.kick && !s.practice ? " · 房主可请出玩家" : ""} </p>`;
 }
 
 function hp(player_) {
@@ -1041,6 +1055,8 @@ document.addEventListener("click", event => {
     case "ready": void send("ready", {ready:!player(state.me).ready}); break;
     case "addbot": void send("addbot"); break;
     case "removebot": void send("removebot", {player:button.dataset.player}); break;
+    case "confirm-kick": confirmKick(button.dataset.player); break;
+    case "kick": modal.close(); void send("kick", {player:button.dataset.player}); break;
     case "seat": void send("seat", {seat:Number(button.dataset.seat)}); break;
     case "start": void send("start"); break;
     case "reset": void send("reset"); break;
@@ -1153,7 +1169,7 @@ document.addEventListener("submit", async event => {
     return;
   }
   const data = mode === "join" ? {name, code} :
-    {name, title:fields.get("title") || "", size:Number(fields.get("size")), mode:fields.get("mode"), practice:mode === "practice"};
+    {name, title:fields.get("title") || "", size:Number(fields.get("size")), mode:fields.get("mode"), practice:mode === "practice", kick:fields.get("kick") === "on"};
   busy = true;
   form.querySelectorAll("button").forEach(b => { b.disabled = true; });
   const close = modal.querySelector(".icon-button");

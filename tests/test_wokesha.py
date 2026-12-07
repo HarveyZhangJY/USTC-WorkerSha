@@ -630,6 +630,44 @@ class GameTests(unittest.TestCase):
         self.assertEqual(c.seat, 2)
         self.assertEqual([p.seat for p in room.players], [1, 2])
 
+    def test_kick_removes_player_and_burns_token(self):
+        room = Room("KICK", "踢人", 4, False, random.Random(5), mode="identity")
+        a, b, c = (room.add(name, 0) for name in ("甲", "乙", "丙"))
+        room.add("丁", 0)
+        room.assign(a, 0)
+        token, rev = b.token, room.rev
+        room.kick(a, b.id, 1)
+        self.assertEqual([p.name for p in room.players], ["甲", "丙", "丁"])
+        self.assertIn(token, room.kicked)
+        self.assertFalse(room.roles_assigned)
+        self.assertEqual(room.rev, rev + 1)
+        self.assertTrue(any("请出房间" in r["text"] for r in room.logs))
+        self.assertTrue(room.view(a, 1)["kick"])
+
+    def test_kick_requires_host_waiting_enabled_and_human_target(self):
+        room = Room("KICK", "踢人", 3, False, random.Random(5))
+        a, b = room.add("甲", 0), room.add("乙", 0)
+        with self.assertRaises(GameError):
+            room.kick(b, a.id, 1)
+        with self.assertRaises(GameError):
+            room.kick(a, a.id, 1)
+        with self.assertRaises(GameError):
+            room.kick(a, "nobody", 1)
+        room.add_bot(a, 1)
+        bot = next(p for p in room.players if p.bot)
+        with self.assertRaises(GameError):
+            room.kick(a, bot.id, 1)
+        for p in room.players:
+            p.ready = True
+        room.start(a, 2)
+        with self.assertRaises(GameError):
+            room.kick(a, b.id, 3)
+        closed = Room("SHUT", "禁踢", 2, False, random.Random(5), kick=False)
+        host, guest = closed.add("甲", 0), closed.add("乙", 0)
+        with self.assertRaises(GameError):
+            closed.kick(host, guest.id, 1)
+        self.assertFalse(closed.view(host, 1)["kick"])
+
     def test_pause_freezes_clock_and_bots_until_resume(self):
         room = Room("PAUS", "暂停", 2, True, random.Random(3))
         host = room.add("房主", 0)

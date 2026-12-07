@@ -151,6 +151,30 @@ class HttpTests(unittest.TestCase):
         self.api("seat", {**b["auth"], "seat": 2})
         self.assertEqual(self.api("state", a["auth"])["state"]["players"][1]["seat"], 2)
 
+    def test_kick_endpoint_notifies_the_removed_seat(self):
+        a = self.api("create", {"size": 3, "name": "甲"})
+        code = a["auth"]["code"]
+        b = self.api("join", {"code": code, "name": "乙"})
+        self.assertTrue(a["state"]["kick"])
+        self.api("kick", {**b["auth"], "player": a["state"]["me"]}, 403)
+        kicked = self.api("kick", {**a["auth"], "player": b["state"]["me"]})["state"]
+        self.assertEqual([p["name"] for p in kicked["players"]], ["甲"])
+        rejected = self.api("state", b["auth"], 403)
+        self.assertEqual(rejected["code"], "kicked")
+        self.assertIn("请出", rejected["error"])
+        again = self.api("join", {"code": code, "name": "乙"})
+        self.assertEqual(len(self.api("state", a["auth"])["state"]["players"]), 2)
+        self.api("kick", {**a["auth"], "player": again["state"]["me"]})
+
+    def test_create_can_disable_kicking(self):
+        a = self.api("create", {"size": 2, "name": "甲", "kick": False})
+        b = self.api("join", {"code": a["auth"]["code"], "name": "乙"})
+        self.assertFalse(a["state"]["kick"])
+        self.api("kick", {**a["auth"], "player": b["state"]["me"]}, 409)
+        self.api("create", {"size": 2, "kick": "yes"}, 400)
+        practice = self.api("create", {"size": 2, "practice": True})
+        self.assertFalse(practice["state"]["kick"])
+
     def test_catalog_lists_exactly_the_heroes_the_server_accepts(self):
         boot = self.api("catalog")
         self.assertEqual(boot["protocol"], PROTOCOL)

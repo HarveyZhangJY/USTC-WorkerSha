@@ -358,6 +358,11 @@ dialog::backdrop{background:#13212ac0;backdrop-filter:blur(3px)}
 .size-option strong,.size-option small{display:block}
 .size-option strong{font-size:13px}
 .size-option small{font-size:11px;color:var(--muted)}
+.modal .kick-option{display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin:2px 0 11px}
+.modal .kick-option input{width:16px;height:16px;min-height:0;margin:2px 0 0;padding:0;flex:none;accent-color:#a94c3b}
+.kick-option strong,.kick-option small{display:block}
+.kick-option strong{font-size:13px}
+.kick-option small{font-size:11px;color:var(--muted);font-weight:400}
 .form-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:13px}
 .form-error{color:#8f3127;font-size:12px}
 .share-item{display:flex;align-items:center;gap:5px;margin:4px 0 8px}

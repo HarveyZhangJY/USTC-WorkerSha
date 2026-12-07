@@ -47,9 +47,10 @@ SKILLS = {
 
 
 class GameError(Exception):
-    def __init__(self, message, status=400):
+    def __init__(self, message, status=400, code=""):
         super().__init__(message)
         self.status = status
+        self.code = code
 
 
 def require(condition, message, status=400):

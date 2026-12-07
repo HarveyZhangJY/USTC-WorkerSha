@@ -179,10 +179,12 @@ class Lobby:
                 require(len(self.rooms) < ROOM_LIMIT, "服务器房间数量已达上限。", 503)
                 name = clean_name(params.get("name", ""), "科大同窗", 12)
                 room_name = clean_name(params.get("title", ""), "蜗壳论剑", 24) if not practice else "人机练习"
+                kick = params.get("kick", True)
+                require(type(kick) is bool, "踢人权限设置不正确。")
                 code = "".join(secrets.choice(CODE_CHARS) for _ in range(4))
                 while code in self.rooms:
                     code = "".join(secrets.choice(CODE_CHARS) for _ in range(4))
-                room = Room(code, room_name, size, practice, mode=mode)
+                room = Room(code, room_name, size, practice, mode=mode, kick=kick and not practice)
                 p = room.add(name, now)
                 if practice:
                     for bot in ("陪练·青衫", "陪练·子衿", "陪练·松风", "陪练·星图", "陪练·澄水",
@@ -205,6 +207,8 @@ class Lobby:
             if path != "join":
                 token = params.get("token")
                 p = next((q for q in room.humans() if isinstance(token, str) and token == q.token), None)
+                if p is None and isinstance(token, str) and token in room.kicked:
+                    raise GameError("你被房主请出了房间。", 403, code="kicked")
                 require(p, "座位已失效，请重新加入房间。", 401)
             snapshot = copy.deepcopy(room) if path != "state" or due(room, now) else None
             try:
@@ -229,6 +233,8 @@ class Lobby:
                         room.add_bot(p, now)
                     elif path == "removebot":
                         room.remove_bot(p, params.get("player"), now)
+                    elif path == "kick":
+                        room.kick(p, params.get("player"), now)
                     elif path == "start":
                         room.start(p, now)
                     elif path == "reset":
@@ -359,7 +365,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        actions = ("create", "join", "state", "hero", "assign", "ready", "start", "act", "reset", "leave", "addbot", "removebot", "chat", "pause", "seat")
+        actions = ("create", "join", "state", "hero", "assign", "ready", "start", "act", "reset", "leave", "addbot", "removebot", "kick", "chat", "pause", "seat")
         if path not in {f"/api/{a}" for a in actions}:
             self.json_reply({"error": "找不到此操作。"}, 404)
             return
@@ -383,7 +389,7 @@ class Handler(BaseHTTPRequestHandler):
             json.dumps(params, ensure_ascii=False).encode("utf-8")
             self.json_reply(self.server.lobby.command(path.rsplit("/", 1)[-1], params))
         except GameError as e:
-            self.json_reply({"error": str(e)}, e.status)
+            self.json_reply({"error": str(e), **({"code": e.code} if e.code else {})}, e.status)
         except (ValueError, UnicodeError, TimeoutError, RecursionError):
             self.json_reply({"error": "请求内容无法读取。"}, 400)
         except Exception:
